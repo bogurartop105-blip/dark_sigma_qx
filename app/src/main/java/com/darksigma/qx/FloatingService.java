@@ -201,32 +201,41 @@ public class FloatingService extends Service {
         panel.addView(timeframeRow);
 
         TextView signal = new TextView(this);
-        signal.setText("SIGNAL: WAIT");
-        signal.setTextColor(Color.YELLOW);
+        signal.setText("SIGNAL");
+        signal.setTextColor(Color.GREEN);
         signal.setTextSize(20);
         signal.setGravity(Gravity.CENTER);
         signal.setPadding(12, 18, 12, 18);
         panel.addView(signal);
 
+        TextView signalResult = new TextView(this);
+        signalResult.setText("WAITING FOR ANALYSIS");
+        signalResult.setTextColor(Color.YELLOW);
+        signalResult.setTextSize(14);
+        signalResult.setGravity(Gravity.CENTER);
+        signalResult.setPadding(12, 10, 12, 18);
+        panel.addView(signalResult);
+
         signal.setOnClickListener(v -> {
+            signalResult.setText("ANALYZING...");
+
             File imageFile = new File(getFilesDir(), "latest_capture.png");
 
             if (!imageFile.exists()) {
-                signal.setText("WAIT - NO SCREENSHOT");
+                signalResult.setText("WAIT\\nNO SCREENSHOT");
                 return;
             }
 
             Bitmap bitmap = BitmapFactory.decodeFile(imageFile.getAbsolutePath());
 
             if (bitmap == null) {
-                signal.setText("WAIT - IMAGE ERROR");
+                signalResult.setText("WAIT\\nIMAGE ERROR");
                 return;
             }
 
             String result = VisionAnalyzer.analyze(bitmap, selectedTimeframeMinutes);
             bitmap.recycle();
-            signal.setTextSize(13);
-            signal.setText(result);
+            signalResult.setText(result);
         });
 
         TextView close = new TextView(this);
