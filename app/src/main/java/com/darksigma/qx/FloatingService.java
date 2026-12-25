@@ -5,6 +5,7 @@ import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.PixelFormat;
 import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.os.IBinder;
 import android.view.Gravity;
 import android.view.WindowManager;
@@ -33,7 +34,11 @@ public class FloatingService extends Service {
         bubble.setTextSize(18);
         bubble.setTypeface(null, Typeface.BOLD);
         bubble.setGravity(Gravity.CENTER);
-        bubble.setBackgroundColor(Color.rgb(15, 20, 25));
+        GradientDrawable circle = new GradientDrawable();
+        circle.setShape(GradientDrawable.OVAL);
+        circle.setColor(Color.rgb(15, 20, 25));
+        circle.setStroke(3, Color.GREEN);
+        bubble.setBackground(circle);
         bubble.setElevation(12);
 
         WindowManager.LayoutParams bp = new WindowManager.LayoutParams(
@@ -134,6 +139,14 @@ public class FloatingService extends Service {
         close.setPadding(12, 16, 12, 8);
         panel.addView(close);
         close.setOnClickListener(v -> togglePanel());
+
+        TextView exit = new TextView(this);
+        exit.setText("EXIT");
+        exit.setTextColor(Color.RED);
+        exit.setGravity(Gravity.CENTER);
+        exit.setPadding(12, 16, 12, 12);
+        panel.addView(exit);
+        exit.setOnClickListener(v -> stopSelf());
 
         WindowManager.LayoutParams pp = new WindowManager.LayoutParams(
             300,
