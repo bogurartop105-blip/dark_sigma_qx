@@ -21,6 +21,7 @@ public class FloatingService extends Service {
     private TextView bubble;
     private LinearLayout panel;
     private boolean panelOpen = false;
+    private int selectedTimeframeMinutes = 1;
 
     @Override
     public void onCreate() {
@@ -119,6 +120,50 @@ public class FloatingService extends Service {
         status.setTextSize(14);
         status.setPadding(0, 16, 0, 16);
         panel.addView(status);
+
+        LinearLayout timeframeRow = new LinearLayout(this);
+        timeframeRow.setOrientation(LinearLayout.HORIZONTAL);
+
+        TextView tf1 = new TextView(this);
+        TextView tf2 = new TextView(this);
+        TextView tf5 = new TextView(this);
+
+        TextView[] timeframeButtons = {tf1, tf2, tf5};
+        int[] timeframeValues = {1, 2, 5};
+
+        for (int i = 0; i < timeframeButtons.length; i++) {
+            final int minutes = timeframeValues[i];
+            TextView button = timeframeButtons[i];
+
+            button.setText(minutes + "M");
+            button.setTextSize(17);
+            button.setGravity(Gravity.CENTER);
+            button.setPadding(12, 14, 12, 14);
+            button.setTextColor(minutes == selectedTimeframeMinutes
+                ? Color.GREEN : Color.WHITE);
+
+            LinearLayout.LayoutParams params =
+                new LinearLayout.LayoutParams(
+                    0, LinearLayout.LayoutParams.WRAP_CONTENT, 1
+                );
+            timeframeRow.addView(button, params);
+
+            button.setOnClickListener(v -> {
+                selectedTimeframeMinutes = minutes;
+
+                for (int j = 0; j < timeframeButtons.length; j++) {
+                    timeframeButtons[j].setTextColor(
+                        timeframeValues[j] == selectedTimeframeMinutes
+                            ? Color.GREEN : Color.WHITE
+                    );
+                }
+
+                status.setText("SELECTED TIMEFRAME: " + minutes
+                    + " MINUTES\\nChart Vision: Not connected");
+            });
+        }
+
+        panel.addView(timeframeRow);
 
         TextView signal = new TextView(this);
         signal.setText("SIGNAL  →  WAIT");
