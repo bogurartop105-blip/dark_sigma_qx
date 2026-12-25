@@ -63,8 +63,8 @@ public class ScreenCaptureService extends Service {
         }
         if (ACTION_CAPTURE.equals(action)) {
             captureHandler.removeCallbacks(enableCapture);
-            captureHandler.postDelayed(enableCapture, 700);
-            Log.i("DARK_SIGMA", "Capture resumes after app leaves");
+            captureHandler.postDelayed(enableCapture, 30000);
+            Log.i("DARK_SIGMA", "Capture starts 30 seconds after app leaves");
             return START_NOT_STICKY;
         }
 
