@@ -138,6 +138,10 @@ public class MainActivity extends Activity {
                     startService(service);
                 }
 
+                Intent freeze = new Intent(this, ScreenCaptureService.class);
+                freeze.setAction(ScreenCaptureService.ACTION_FREEZE);
+                startService(freeze);
+
                 status.setText("SCREEN CAPTURE PERMISSION GRANTED");
             } else {
                 status.setText("SCREEN CAPTURE CANCELLED");
@@ -146,8 +150,25 @@ public class MainActivity extends Activity {
     }
 
     @Override
+    protected void onPause() {
+        super.onPause();
+
+        if (ScreenCaptureService.isRunning) {
+            Intent intent = new Intent(this, ScreenCaptureService.class);
+            intent.setAction(ScreenCaptureService.ACTION_CAPTURE);
+            startService(intent);
+        }
+    }
+
+    @Override
     protected void onResume() {
         super.onResume();
+
+        if (ScreenCaptureService.isRunning) {
+            Intent intent = new Intent(this, ScreenCaptureService.class);
+            intent.setAction(ScreenCaptureService.ACTION_FREEZE);
+            startService(intent);
+        }
 
         if (status != null && Settings.canDrawOverlays(this)) {
             status.setText("OVERLAY PERMISSION GRANTED");

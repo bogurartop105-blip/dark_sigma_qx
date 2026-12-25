@@ -31,6 +31,13 @@ public class ScreenCaptureService extends Service {
 
     public static final String EXTRA_RESULT_CODE = "resultCode";
     public static final String EXTRA_RESULT_DATA = "resultData";
+    public static final String ACTION_FREEZE = "com.darksigma.qx.FREEZE";
+    public static final String ACTION_CAPTURE = "com.darksigma.qx.CAPTURE";
+    public static volatile boolean isRunning = false;
+
+    private volatile boolean captureEnabled = true;
+    private final Handler captureHandler = new Handler(Looper.getMainLooper());
+    private final Runnable enableCapture = () -> captureEnabled = true;
 
     private static final String CHANNEL_ID = "dark_sigma_capture";
 
@@ -44,6 +51,20 @@ public class ScreenCaptureService extends Service {
 
         if (intent == null) {
             stopSelf();
+            return START_NOT_STICKY;
+        }
+
+        String action = intent.getAction();
+        if (ACTION_FREEZE.equals(action)) {
+            captureHandler.removeCallbacks(enableCapture);
+            captureEnabled = false;
+            Log.i("DARK_SIGMA", "Capture frozen - app visible");
+            return START_NOT_STICKY;
+        }
+        if (ACTION_CAPTURE.equals(action)) {
+            captureHandler.removeCallbacks(enableCapture);
+            captureHandler.postDelayed(enableCapture, 700);
+            Log.i("DARK_SIGMA", "Capture resumes after app leaves");
             return START_NOT_STICKY;
         }
 
@@ -84,6 +105,7 @@ public class ScreenCaptureService extends Service {
                 }
             }, new Handler(Looper.getMainLooper()));
 
+            isRunning = true;
             startImageCapture();
 
         } catch (Exception e) {
@@ -120,6 +142,7 @@ public class ScreenCaptureService extends Service {
                 image = reader.acquireLatestImage();
 
                 if (image == null) return;
+                if (!captureEnabled) return;
 
                 long now = SystemClock.elapsedRealtime();
 
@@ -221,6 +244,9 @@ public class ScreenCaptureService extends Service {
 
     @Override
     public void onDestroy() {
+        isRunning = false;
+        captureHandler.removeCallbacks(enableCapture);
+
         if (virtualDisplay != null) {
             virtualDisplay.release();
             virtualDisplay = null;
