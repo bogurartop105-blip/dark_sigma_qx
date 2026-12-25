@@ -27,6 +27,12 @@ jobs:
       - name: Build APK
         run: gradle assembleDebug
 
+      - name: Inspect APK
+        run: |
+          ls -lh app/build/outputs/apk/debug/
+          $ANDROID_HOME/build-tools/35.0.0/aapt dump badging app/build/outputs/apk/debug/app-debug.apk
+          unzip -l app/build/outputs/apk/debug/app-debug.apk
+
       - uses: actions/upload-artifact@v4
         with:
           name: DARK-SIGMA-QX-APK
