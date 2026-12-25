@@ -48,8 +48,8 @@ public class FloatingService extends Service {
         if (status != null) {
             status.setText(
                 (connected ? "SCREEN CAPTURE: CONNECTED" : "SCREEN CAPTURE: NOT CONNECTED")
-                + "\\nTimeframe: " + selectedTimeframeMinutes + "M"
-                + "\\nChart Analysis: NOT READY"
+                + "\nTimeframe: " + selectedTimeframeMinutes + "M"
+                + "\nChart Analysis: NOT READY"
             );
         }
     }
@@ -148,7 +148,7 @@ public class FloatingService extends Service {
         panel.addView(title);
 
         status = new TextView(this);
-        status.setText("SYSTEM READY\\nChart Vision: Not connected");
+        status.setText("SYSTEM READY\nChart Vision: Not connected");
         status.setTextColor(Color.WHITE);
         status.setTextSize(14);
         status.setPadding(0, 16, 0, 16);
@@ -225,6 +225,7 @@ public class FloatingService extends Service {
 
             String result = VisionAnalyzer.analyze(bitmap, selectedTimeframeMinutes);
             bitmap.recycle();
+            signal.setTextSize(13);
             signal.setText(result);
         });
 
