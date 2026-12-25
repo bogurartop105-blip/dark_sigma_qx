@@ -10,6 +10,8 @@ import android.os.Bundle;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.widget.ImageView;
+import android.graphics.Bitmap;
 import android.media.projection.MediaProjectionManager;
 import android.content.Context;
 import android.os.Build;
@@ -56,13 +58,32 @@ public class MainActivity extends Activity {
         capture.setOnClickListener(v -> requestScreenCapture());
 
         Button check = new Button(this);
-        check.setText("CHECK SCREENSHOT");
+        check.setText("PREVIEW CAPTURED CHART");
         layout.addView(check);
+
+        ImageView preview = new ImageView(this);
+        preview.setBackgroundColor(Color.BLACK);
+        preview.setScaleType(ImageView.ScaleType.FIT_CENTER);
+
+        layout.addView(preview, new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            (int) (260 * getResources().getDisplayMetrics().density)
+        ));
 
         check.setOnClickListener(v -> {
             File image = new File(getFilesDir(), "latest_capture.png");
+
             if (image.exists() && image.length() > 0) {
-                status.setText("SCREENSHOT SAVED!\nSize: " + image.length() + " bytes");
+                Bitmap bitmap = android.graphics.BitmapFactory.decodeFile(
+                    image.getAbsolutePath()
+                );
+
+                if (bitmap != null) {
+                    preview.setImageBitmap(bitmap);
+                    status.setText("SCREENSHOT PREVIEW LOADED");
+                } else {
+                    status.setText("IMAGE DECODE FAILED");
+                }
             } else {
                 status.setText("NO SCREENSHOT FOUND YET");
             }
