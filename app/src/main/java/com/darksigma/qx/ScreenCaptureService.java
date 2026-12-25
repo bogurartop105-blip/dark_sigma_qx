@@ -5,24 +5,43 @@ import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.content.Intent;
+import android.graphics.Bitmap;
+import android.graphics.PixelFormat;
+import android.hardware.display.DisplayManager;
+import android.hardware.display.VirtualDisplay;
+import android.media.Image;
+import android.media.ImageReader;
 import android.media.projection.MediaProjection;
 import android.media.projection.MediaProjectionManager;
 import android.os.IBinder;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
+import android.util.DisplayMetrics;
 import android.util.Log;
+import android.view.WindowManager;
+import android.view.Display;
 import android.content.pm.ServiceInfo;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.nio.ByteBuffer;
 
 public class ScreenCaptureService extends Service {
 
     public static final String EXTRA_RESULT_CODE = "resultCode";
     public static final String EXTRA_RESULT_DATA = "resultData";
 
-    private MediaProjection projection;
     private static final String CHANNEL_ID = "dark_sigma_capture";
+
+    private MediaProjection projection;
+    private VirtualDisplay virtualDisplay;
+    private ImageReader imageReader;
+    private long lastSavedTime = 0;
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
+
         if (intent == null) {
             stopSelf();
             return START_NOT_STICKY;
@@ -60,19 +79,121 @@ public class ScreenCaptureService extends Service {
             projection.registerCallback(new MediaProjection.Callback() {
                 @Override
                 public void onStop() {
-                    Log.i("DARK_SIGMA", "Screen capture stopped");
+                    Log.i("DARK_SIGMA", "Capture stopped");
                     stopSelf();
                 }
             }, new Handler(Looper.getMainLooper()));
 
-            Log.i("DARK_SIGMA", "Screen capture permission granted");
+            startImageCapture();
 
         } catch (Exception e) {
-            Log.e("DARK_SIGMA", "Capture initialization failed", e);
+            Log.e("DARK_SIGMA", "Capture error", e);
             stopSelf();
         }
 
         return START_NOT_STICKY;
+    }
+
+    private void startImageCapture() {
+
+        WindowManager wm =
+            (WindowManager) getSystemService(WINDOW_SERVICE);
+
+        Display display = wm.getDefaultDisplay();
+        DisplayMetrics metrics = new DisplayMetrics();
+        display.getRealMetrics(metrics);
+
+        int width = metrics.widthPixels;
+        int height = metrics.heightPixels;
+        int density = metrics.densityDpi;
+
+        imageReader = ImageReader.newInstance(
+            width, height, PixelFormat.RGBA_8888, 2
+        );
+
+        imageReader.setOnImageAvailableListener(reader -> {
+            Image image = null;
+            Bitmap paddedBitmap = null;
+            Bitmap finalBitmap = null;
+
+            try {
+                image = reader.acquireLatestImage();
+
+                if (image == null) return;
+
+                long now = SystemClock.elapsedRealtime();
+
+                if (now - lastSavedTime < 2000) return;
+
+                Image.Plane plane = image.getPlanes()[0];
+                ByteBuffer buffer = plane.getBuffer();
+
+                int pixelStride = plane.getPixelStride();
+                int rowStride = plane.getRowStride();
+
+                int rowPadding =
+                    rowStride - pixelStride * width;
+
+                int paddedWidth =
+                    width + rowPadding / pixelStride;
+
+                buffer.rewind();
+
+                paddedBitmap = Bitmap.createBitmap(
+                    paddedWidth,
+                    height,
+                    Bitmap.Config.ARGB_8888
+                );
+
+                paddedBitmap.copyPixelsFromBuffer(buffer);
+
+                finalBitmap = Bitmap.createBitmap(
+                    paddedBitmap, 0, 0, width, height
+                );
+
+                File output = new File(
+                    getFilesDir(), "latest_capture.png"
+                );
+
+                try (FileOutputStream stream =
+                    new FileOutputStream(output)) {
+
+                    finalBitmap.compress(
+                        Bitmap.CompressFormat.PNG, 100, stream
+                    );
+
+                    stream.flush();
+                }
+
+                lastSavedTime = now;
+
+                Log.i(
+                    "DARK_SIGMA",
+                    "Screenshot saved: " + output.getAbsolutePath()
+                );
+
+            } catch (Exception e) {
+                Log.e("DARK_SIGMA", "Image save failed", e);
+            } finally {
+                if (finalBitmap != null) finalBitmap.recycle();
+                if (paddedBitmap != null) paddedBitmap.recycle();
+                if (image != null) image.close();
+            }
+
+        }, new Handler(Looper.getMainLooper()));
+
+        virtualDisplay = projection.createVirtualDisplay(
+            "DARK_SIGMA_CAPTURE",
+            width,
+            height,
+            density,
+            DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
+            imageReader.getSurface(),
+            null,
+            null
+        );
+
+        Log.i("DARK_SIGMA", "Screenshot capture started");
     }
 
     private void createNotificationChannel() {
@@ -90,10 +211,21 @@ public class ScreenCaptureService extends Service {
 
     @Override
     public void onDestroy() {
+        if (virtualDisplay != null) {
+            virtualDisplay.release();
+            virtualDisplay = null;
+        }
+
+        if (imageReader != null) {
+            imageReader.close();
+            imageReader = null;
+        }
+
         if (projection != null) {
             projection.stop();
             projection = null;
         }
+
         super.onDestroy();
     }
 
