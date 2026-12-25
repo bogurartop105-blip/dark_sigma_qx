@@ -49,7 +49,7 @@ public class FloatingService extends Service {
             status.setText(
                 (connected ? "SCREEN CAPTURE: CONNECTED" : "SCREEN CAPTURE: NOT CONNECTED")
                 + "\nTimeframe: " + selectedTimeframeMinutes + "M"
-                + "\nChart Analysis: NOT READY"
+                + "\nTap SIGNAL to analyze"
             );
         }
     }
@@ -201,7 +201,7 @@ public class FloatingService extends Service {
         panel.addView(timeframeRow);
 
         TextView signal = new TextView(this);
-        signal.setText("SIGNAL  →  WAIT");
+        signal.setText("SIGNAL: WAIT");
         signal.setTextColor(Color.YELLOW);
         signal.setTextSize(20);
         signal.setGravity(Gravity.CENTER);
