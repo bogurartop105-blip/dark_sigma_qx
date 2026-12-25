@@ -32,6 +32,12 @@ jobs:
           ls -lh app/build/outputs/apk/debug/
           $ANDROID_HOME/build-tools/35.0.0/aapt dump badging app/build/outputs/apk/debug/app-debug.apk
           unzip -l app/build/outputs/apk/debug/app-debug.apk
+          mkdir -p /tmp/dexcheck
+          unzip -o app/build/outputs/apk/debug/app-debug.apk 'classes*.dex' -d /tmp/dexcheck
+          for f in /tmp/dexcheck/classes*.dex; do
+            echo "CHECKING $f"
+            $ANDROID_HOME/build-tools/35.0.0/dexdump "$f" | grep 'Class descriptor'
+          done
 
       - uses: actions/upload-artifact@v4
         with:
