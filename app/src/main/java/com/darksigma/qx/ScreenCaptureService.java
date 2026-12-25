@@ -165,6 +165,16 @@ public class ScreenCaptureService extends Service {
                     stream.flush();
                 }
 
+                File timeFile = new File(
+                    getFilesDir(), "latest_capture_time.txt"
+                );
+                try (FileOutputStream timeStream =
+                    new FileOutputStream(timeFile)) {
+                    timeStream.write(
+                        Long.toString(System.currentTimeMillis()).getBytes("UTF-8")
+                    );
+                }
+
                 lastSavedTime = now;
 
                 Log.i(
