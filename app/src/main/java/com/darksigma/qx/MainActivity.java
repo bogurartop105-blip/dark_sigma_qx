@@ -1,19 +1,23 @@
 package com.darksigma.qx;
 
 import android.app.Activity;
-import android.os.Bundle;
 import android.content.Intent;
 import android.net.Uri;
 import android.provider.Settings;
 import android.graphics.Color;
 import android.view.Gravity;
+import android.os.Bundle;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.media.projection.MediaProjectionManager;
+import android.content.Context;
+import android.os.Build;
 
 public class MainActivity extends Activity {
 
     private TextView status;
+    private static final int CAPTURE_REQUEST = 2001;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -33,7 +37,7 @@ public class MainActivity extends Activity {
         layout.addView(title);
 
         status = new TextView(this);
-        status.setText("SYSTEM INITIALIZING");
+        status.setText("SYSTEM READY");
         status.setTextColor(Color.WHITE);
         status.setTextSize(16);
         status.setGravity(Gravity.CENTER);
@@ -43,8 +47,12 @@ public class MainActivity extends Activity {
         Button start = new Button(this);
         start.setText("ENABLE FLOATING BUBBLE");
         layout.addView(start);
-
         start.setOnClickListener(v -> enableBubble());
+
+        Button capture = new Button(this);
+        capture.setText("START SCREEN CAPTURE");
+        layout.addView(capture);
+        capture.setOnClickListener(v -> requestScreenCapture());
 
         setContentView(layout);
     }
@@ -61,6 +69,45 @@ public class MainActivity extends Activity {
 
         startService(new Intent(this, FloatingService.class));
         status.setText("FLOATING BUBBLE STARTED");
+    }
+
+    private void requestScreenCapture() {
+        MediaProjectionManager manager =
+            (MediaProjectionManager) getSystemService(
+                Context.MEDIA_PROJECTION_SERVICE
+            );
+
+        startActivityForResult(
+            manager.createScreenCaptureIntent(),
+            CAPTURE_REQUEST
+        );
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+
+        if (requestCode == CAPTURE_REQUEST) {
+            if (resultCode == RESULT_OK && data != null) {
+                Intent service = new Intent(this, ScreenCaptureService.class);
+                service.putExtra(
+                    ScreenCaptureService.EXTRA_RESULT_CODE, resultCode
+                );
+                service.putExtra(
+                    ScreenCaptureService.EXTRA_RESULT_DATA, data
+                );
+
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    startForegroundService(service);
+                } else {
+                    startService(service);
+                }
+
+                status.setText("SCREEN CAPTURE PERMISSION GRANTED");
+            } else {
+                status.setText("SCREEN CAPTURE CANCELLED");
+            }
+        }
     }
 
     @Override
