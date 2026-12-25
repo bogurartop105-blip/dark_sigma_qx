@@ -13,6 +13,7 @@ import android.widget.TextView;
 import android.media.projection.MediaProjectionManager;
 import android.content.Context;
 import android.os.Build;
+import java.io.File;
 
 public class MainActivity extends Activity {
 
@@ -53,6 +54,19 @@ public class MainActivity extends Activity {
         capture.setText("START SCREEN CAPTURE");
         layout.addView(capture);
         capture.setOnClickListener(v -> requestScreenCapture());
+
+        Button check = new Button(this);
+        check.setText("CHECK SCREENSHOT");
+        layout.addView(check);
+
+        check.setOnClickListener(v -> {
+            File image = new File(getFilesDir(), "latest_capture.png");
+            if (image.exists() && image.length() > 0) {
+                status.setText("SCREENSHOT SAVED!\nSize: " + image.length() + " bytes");
+            } else {
+                status.setText("NO SCREENSHOT FOUND YET");
+            }
+        });
 
         setContentView(layout);
     }
