@@ -1,0 +1,164 @@
+package com.darksigma.qx;
+
+import android.app.Service;
+import android.content.Intent;
+import android.graphics.Color;
+import android.graphics.PixelFormat;
+import android.graphics.Typeface;
+import android.os.IBinder;
+import android.view.Gravity;
+import android.view.WindowManager;
+import android.view.View;
+import android.view.MotionEvent;
+import android.widget.TextView;
+import android.widget.LinearLayout;
+import android.widget.Toast;
+
+public class FloatingService extends Service {
+
+    private WindowManager wm;
+    private TextView bubble;
+    private LinearLayout panel;
+    private boolean panelOpen = false;
+
+    @Override
+    public void onCreate() {
+        super.onCreate();
+
+        wm = (WindowManager) getSystemService(WINDOW_SERVICE);
+
+        bubble = new TextView(this);
+        bubble.setText("DS");
+        bubble.setTextColor(Color.GREEN);
+        bubble.setTextSize(18);
+        bubble.setTypeface(null, Typeface.BOLD);
+        bubble.setGravity(Gravity.CENTER);
+        bubble.setBackgroundColor(Color.rgb(15, 20, 25));
+        bubble.setElevation(12);
+
+        WindowManager.LayoutParams bp = new WindowManager.LayoutParams(
+            65, 65,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+            PixelFormat.TRANSLUCENT
+        );
+
+        bp.gravity = Gravity.TOP | Gravity.LEFT;
+        bp.x = 30;
+        bp.y = 250;
+
+        wm.addView(bubble, bp);
+
+        bubble.setOnClickListener(v -> togglePanel());
+
+        bubble.setOnTouchListener(new View.OnTouchListener() {
+            private int startX, startY;
+            private float touchX, touchY;
+            private boolean moved;
+
+            @Override
+            public boolean onTouch(View v, MotionEvent e) {
+                if (e.getAction() == MotionEvent.ACTION_DOWN) {
+                    startX = bp.x;
+                    startY = bp.y;
+                    touchX = e.getRawX();
+                    touchY = e.getRawY();
+                    moved = false;
+                    return true;
+                }
+
+                if (e.getAction() == MotionEvent.ACTION_MOVE) {
+                    int dx = (int)(e.getRawX() - touchX);
+                    int dy = (int)(e.getRawY() - touchY);
+
+                    if (Math.abs(dx) > 8 || Math.abs(dy) > 8) moved = true;
+
+                    bp.x = startX + dx;
+                    bp.y = startY + dy;
+                    wm.updateViewLayout(bubble, bp);
+                    return true;
+                }
+
+                if (e.getAction() == MotionEvent.ACTION_UP) {
+                    if (!moved) togglePanel();
+                    return true;
+                }
+                return true;
+            }
+        });
+    }
+
+    private void togglePanel() {
+        if (panelOpen) {
+            if (panel != null) wm.removeView(panel);
+            panel = null;
+            panelOpen = false;
+            return;
+        }
+
+        panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(24, 20, 24, 20);
+        panel.setBackgroundColor(Color.rgb(12, 16, 24));
+
+        TextView title = new TextView(this);
+        title.setText("DARK SIGMA QX");
+        title.setTextColor(Color.GREEN);
+        title.setTextSize(20);
+        title.setTypeface(null, Typeface.BOLD);
+        panel.addView(title);
+
+        TextView status = new TextView(this);
+        status.setText("SYSTEM READY\\nChart Vision: Not connected");
+        status.setTextColor(Color.WHITE);
+        status.setTextSize(14);
+        status.setPadding(0, 16, 0, 16);
+        panel.addView(status);
+
+        TextView signal = new TextView(this);
+        signal.setText("SIGNAL  →  WAIT");
+        signal.setTextColor(Color.YELLOW);
+        signal.setTextSize(20);
+        signal.setGravity(Gravity.CENTER);
+        signal.setPadding(12, 18, 12, 18);
+        panel.addView(signal);
+
+        signal.setOnClickListener(v ->
+            Toast.makeText(this, "Chart analysis is not connected yet", Toast.LENGTH_SHORT).show()
+        );
+
+        TextView close = new TextView(this);
+        close.setText("CLOSE");
+        close.setTextColor(Color.RED);
+        close.setGravity(Gravity.CENTER);
+        close.setPadding(12, 16, 12, 8);
+        panel.addView(close);
+        close.setOnClickListener(v -> togglePanel());
+
+        WindowManager.LayoutParams pp = new WindowManager.LayoutParams(
+            300,
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+            PixelFormat.TRANSLUCENT
+        );
+
+        pp.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
+        pp.y = 180;
+
+        wm.addView(panel, pp);
+        panelOpen = true;
+    }
+
+    @Override
+    public void onDestroy() {
+        if (bubble != null) wm.removeView(bubble);
+        if (panel != null) wm.removeView(panel);
+        super.onDestroy();
+    }
+
+    @Override
+    public IBinder onBind(Intent intent) {
+        return null;
+    }
+}
