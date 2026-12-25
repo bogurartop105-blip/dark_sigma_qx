@@ -14,6 +14,9 @@ import android.view.MotionEvent;
 import android.widget.TextView;
 import android.widget.LinearLayout;
 import android.widget.Toast;
+import android.os.Handler;
+import android.os.Looper;
+import java.io.File;
 
 public class FloatingService extends Service {
 
@@ -22,6 +25,32 @@ public class FloatingService extends Service {
     private LinearLayout panel;
     private boolean panelOpen = false;
     private int selectedTimeframeMinutes = 1;
+    private TextView status;
+    private final Handler statusHandler = new Handler(Looper.getMainLooper());
+
+    private final Runnable statusUpdater = new Runnable() {
+        @Override
+        public void run() {
+            updateCaptureStatus();
+            statusHandler.postDelayed(this, 2000);
+        }
+    };
+
+    private void updateCaptureStatus() {
+        File image = new File(getFilesDir(), "latest_capture.png");
+        File time = new File(getFilesDir(), "latest_capture_time.txt");
+
+        boolean connected = image.exists() && image.length() > 0
+            && time.exists() && System.currentTimeMillis() - time.lastModified() < 7000;
+
+        if (status != null) {
+            status.setText(
+                (connected ? "SCREEN CAPTURE: CONNECTED" : "SCREEN CAPTURE: NOT CONNECTED")
+                + "\\nTimeframe: " + selectedTimeframeMinutes + "M"
+                + "\\nChart Analysis: NOT READY"
+            );
+        }
+    }
 
     @Override
     public void onCreate() {
@@ -96,8 +125,10 @@ public class FloatingService extends Service {
 
     private void togglePanel() {
         if (panelOpen) {
+            statusHandler.removeCallbacks(statusUpdater);
             if (panel != null) wm.removeView(panel);
             panel = null;
+            status = null;
             panelOpen = false;
             return;
         }
@@ -114,12 +145,15 @@ public class FloatingService extends Service {
         title.setTypeface(null, Typeface.BOLD);
         panel.addView(title);
 
-        TextView status = new TextView(this);
+        status = new TextView(this);
         status.setText("SYSTEM READY\\nChart Vision: Not connected");
         status.setTextColor(Color.WHITE);
         status.setTextSize(14);
         status.setPadding(0, 16, 0, 16);
         panel.addView(status);
+        updateCaptureStatus();
+        statusHandler.removeCallbacks(statusUpdater);
+        statusHandler.post(statusUpdater);
 
         LinearLayout timeframeRow = new LinearLayout(this);
         timeframeRow.setOrientation(LinearLayout.HORIZONTAL);
@@ -158,8 +192,7 @@ public class FloatingService extends Service {
                     );
                 }
 
-                status.setText("SELECTED TIMEFRAME: " + minutes
-                    + " MINUTES\\nChart Vision: Not connected");
+                updateCaptureStatus();
             });
         }
 
@@ -210,6 +243,7 @@ public class FloatingService extends Service {
 
     @Override
     public void onDestroy() {
+        statusHandler.removeCallbacks(statusUpdater);
         if (bubble != null) wm.removeView(bubble);
         if (panel != null) wm.removeView(panel);
         super.onDestroy();
