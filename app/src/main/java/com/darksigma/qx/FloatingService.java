@@ -3,6 +3,8 @@ package com.darksigma.qx;
 import android.app.Service;
 import android.content.Intent;
 import android.graphics.Color;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.PixelFormat;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -206,9 +208,25 @@ public class FloatingService extends Service {
         signal.setPadding(12, 18, 12, 18);
         panel.addView(signal);
 
-        signal.setOnClickListener(v ->
-            Toast.makeText(this, "Chart analysis is not connected yet", Toast.LENGTH_SHORT).show()
-        );
+        signal.setOnClickListener(v -> {
+            File imageFile = new File(getFilesDir(), "latest_capture.png");
+
+            if (!imageFile.exists()) {
+                signal.setText("WAIT - NO SCREENSHOT");
+                return;
+            }
+
+            Bitmap bitmap = BitmapFactory.decodeFile(imageFile.getAbsolutePath());
+
+            if (bitmap == null) {
+                signal.setText("WAIT - IMAGE ERROR");
+                return;
+            }
+
+            String result = VisionAnalyzer.analyze(bitmap, selectedTimeframeMinutes);
+            bitmap.recycle();
+            signal.setText(result);
+        });
 
         TextView close = new TextView(this);
         close.setText("CLOSE");
