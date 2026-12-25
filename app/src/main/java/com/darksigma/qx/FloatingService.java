@@ -217,7 +217,7 @@ public class FloatingService extends Service {
         panel.addView(signalResult);
 
         signal.setOnClickListener(v -> {
-            signalResult.setText("ANALYZING...");
+            signalResult.setText("BUTTON CLICKED");
 
             File imageFile = new File(getFilesDir(), "latest_capture.png");
 
