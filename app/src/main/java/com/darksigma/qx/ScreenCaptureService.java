@@ -61,6 +61,13 @@ public class ScreenCaptureService extends Service {
             Log.i("DARK_SIGMA", "Capture frozen - app visible");
             return START_NOT_STICKY;
         }
+        if ("com.darksigma.qx.CAPTURE_NOW".equals(action)) {
+            captureHandler.removeCallbacks(enableCapture);
+            captureEnabled = true;
+            lastSavedTime = 0;
+            return START_NOT_STICKY;
+        }
+
         if (ACTION_CAPTURE.equals(action)) {
             captureHandler.removeCallbacks(enableCapture);
             captureHandler.postDelayed(enableCapture, 30000);

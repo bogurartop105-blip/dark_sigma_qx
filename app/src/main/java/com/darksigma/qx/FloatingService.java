@@ -217,25 +217,68 @@ public class FloatingService extends Service {
         panel.addView(signalResult);
 
         signal.setOnClickListener(v -> {
-            signalResult.setText("BUTTON CLICKED");
+            signal.setEnabled(false);
+            signalResult.setText("CAPTURING CHART...");
 
-            File imageFile = new File(getFilesDir(), "latest_capture.png");
+            panel.setVisibility(View.INVISIBLE);
+            if (bubble != null) bubble.setVisibility(View.INVISIBLE);
 
-            if (!imageFile.exists()) {
-                signalResult.setText("WAIT\\nNO SCREENSHOT");
-                return;
-            }
+            long requestedAt = System.currentTimeMillis();
 
-            Bitmap bitmap = BitmapFactory.decodeFile(imageFile.getAbsolutePath());
+            Intent capture = new Intent(this, ScreenCaptureService.class);
+            capture.setAction("com.darksigma.qx.CAPTURE_NOW");
+            startService(capture);
 
-            if (bitmap == null) {
-                signalResult.setText("WAIT\\nIMAGE ERROR");
-                return;
-            }
+            statusHandler.postDelayed(new Runnable() {
+                int attempts = 0;
 
-            String result = VisionAnalyzer.analyze(bitmap, selectedTimeframeMinutes);
-            bitmap.recycle();
-            signalResult.setText(result);
+                @Override
+                public void run() {
+                    File imageFile = new File(
+                        getFilesDir(), "latest_capture.png");
+
+                    File timeFile = new File(
+                        getFilesDir(), "latest_capture_time.txt");
+
+                    attempts++;
+
+                    if (imageFile.exists()
+                            && timeFile.lastModified() >= requestedAt) {
+                        try {
+                            Bitmap bitmap = BitmapFactory.decodeFile(
+                                imageFile.getAbsolutePath());
+
+                            if (bitmap == null) {
+                                signalResult.setText("WAIT\nIMAGE ERROR");
+                            } else {
+                                String result = VisionAnalyzer.analyze(
+                                    bitmap, selectedTimeframeMinutes);
+                                bitmap.recycle();
+                                signalResult.setText(result);
+                            }
+                        } catch (Exception e) {
+                            signalResult.setText("WAIT\nANALYSIS ERROR");
+                        }
+
+                        panel.setVisibility(View.VISIBLE);
+                        if (bubble != null)
+                            bubble.setVisibility(View.VISIBLE);
+                        signal.setEnabled(true);
+                        return;
+                    }
+
+                    if (attempts >= 8) {
+                        signalResult.setText("WAIT\nCAPTURE TIMEOUT");
+                        panel.setVisibility(View.VISIBLE);
+                        if (bubble != null)
+                            bubble.setVisibility(View.VISIBLE);
+                        signal.setEnabled(true);
+                        return;
+                    }
+
+                    statusHandler.postDelayed(this, 500);
+                }
+            }, 1500);
         });
 
         TextView close = new TextView(this);
