@@ -56,8 +56,8 @@ public class VisionAnalyzer {
                 + "Upper wick candidates: " + upper + "\n"
                 + "Lower wick candidates: " + lower + "\n"
                 + "Both wick candidates: " + verified + "\n"
-                + "Body shape: FILTERED APPROXIMATION\n"
-                + "Wick: CANDIDATE CHECKED\n"
+                + "Body: CONNECTED CANDIDATES\n"
+                + "Wick: CONNECTED CANDIDATES\n"
                 + "Signal: WAIT\n"
                 + "Reason: OHLC HISTORY NOT VERIFIED";
     }
@@ -83,39 +83,136 @@ public class VisionAnalyzer {
             int[] pixels, int w, int h,
             boolean red, List<Candle> output) {
 
+        boolean[] seen = new boolean[pixels.length];
+        int[] queue = new int[pixels.length];
         int count = 0;
-        int start = -1;
-        int gap = 0;
 
-        for (int x = 0; x <= w; x++) {
-            int colored = 0;
+        for (int seed = 0; seed < pixels.length; seed++) {
+            if (seen[seed] || !matches(pixels[seed], red))
+                continue;
 
-            if (x < w) {
-                for (int y = 0; y < h; y++) {
-                    if (matches(pixels[y * w + x], red)) {
-                        colored++;
+            int head = 0;
+            int tail = 0;
+            queue[tail++] = seed;
+            seen[seed] = true;
+
+            int x1 = w, x2 = 0;
+            int y1 = h, y2 = 0;
+
+            while (head < tail) {
+                int pos = queue[head++];
+                int x = pos % w;
+                int y = pos / w;
+
+                x1 = Math.min(x1, x);
+                x2 = Math.max(x2, x);
+                y1 = Math.min(y1, y);
+                y2 = Math.max(y2, y);
+
+                for (int dy = -1; dy <= 1; dy++) {
+                    for (int dx = -1; dx <= 1; dx++) {
+                        if (dx == 0 && dy == 0) continue;
+
+                        int nx = x + dx;
+                        int ny = y + dy;
+
+                        if (nx < 0 || nx >= w ||
+                            ny < 0 || ny >= h) continue;
+
+                        int n = ny * w + nx;
+
+                        if (!seen[n] &&
+                            matches(pixels[n], red)) {
+                            seen[n] = true;
+                            queue[tail++] = n;
+                        }
                     }
                 }
             }
 
-            if (colored >= 2) {
-                if (start < 0) start = x;
-                gap = 0;
-            } else if (start >= 0) {
-                gap++;
-                if (gap > 1 || x == w) {
-                    int end = x - gap;
-                    Candle c = inspect(
-                            pixels, w, h, start, end, red);
+            int width = x2 - x1 + 1;
 
-                    if (c != null) {
-                        output.add(c);
-                        count++;
+            if (width < 2 || width > 18 ||
+                tail < 8) continue;
+
+            int[] rows = new int[y2 - y1 + 1];
+
+            for (int i = 0; i < tail; i++) {
+                int y = queue[i] / w;
+                rows[y - y1]++;
+            }
+
+            int threshold = Math.max(
+                2, (int)Math.ceil(width * 0.45));
+
+            int bodyTop = -1;
+            int bodyBottom = -1;
+            int bestLength = 0;
+            int runStart = -1;
+
+            for (int i = 0; i <= rows.length; i++) {
+                boolean filled = i < rows.length &&
+                                 rows[i] >= threshold;
+
+                if (filled && runStart < 0) {
+                    runStart = i;
+                } else if (!filled && runStart >= 0) {
+                    int len = i - runStart;
+
+                    if (len > bestLength) {
+                        bestLength = len;
+                        bodyTop = y1 + runStart;
+                        bodyBottom = y1 + i - 1;
                     }
-                    start = -1;
-                    gap = 0;
+
+                    runStart = -1;
                 }
             }
+
+            if (bestLength < 3) continue;
+
+            int bodyPixels = 0;
+
+            for (int y = bodyTop; y <= bodyBottom; y++) {
+                bodyPixels += rows[y - y1];
+            }
+
+            double fill = bodyPixels /
+                (double)(width * bestLength);
+
+            if (fill < 0.45) continue;
+
+            int center = (x1 + x2) / 2;
+            boolean[] wickRows = new boolean[y2-y1+1];
+
+            for (int i = 0; i < tail; i++) {
+                int pos = queue[i];
+                int x = pos % w;
+                int y = pos / w;
+
+                if (Math.abs(x - center) <= 1) {
+                    wickRows[y-y1] = true;
+                }
+            }
+
+            boolean upper = bodyTop > y1 &&
+                wickRows[bodyTop-y1-1];
+
+            boolean lower = bodyBottom < y2 &&
+                wickRows[bodyBottom-y1+1];
+
+            Candle c = new Candle();
+            c.x1 = x1;
+            c.x2 = x2;
+            c.top = bodyTop;
+            c.bottom = bodyBottom;
+            c.red = red;
+            c.upperWick = upper;
+            c.lowerWick = lower;
+            c.bodyFill = fill;
+
+            output.add(c);
+            count++;
         }
 
         return count;
