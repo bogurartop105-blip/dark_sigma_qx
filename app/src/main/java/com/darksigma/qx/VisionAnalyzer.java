@@ -121,9 +121,17 @@ public class VisionAnalyzer {
                         gap = a.top - b.bottom - 1;
                     }
 
+                    int centerDistance = Math.abs(
+                        (a.x1 + a.x2) - (b.x1 + b.x2)) / 2;
+
+                    int combinedHeight = Math.max(a.bottom, b.bottom)
+                            - Math.min(a.top, b.top) + 1;
+
                     if (overlap <= 0 ||
-                        overlap < Math.ceil(minWidth * 0.70) ||
-                        gap > 2) continue;
+                        overlap < Math.ceil(minWidth * 0.80) ||
+                        centerDistance > Math.max(2, minWidth * 0.15) ||
+                        gap > 1 ||
+                        combinedHeight > 80) continue;
 
                     a.x1 = Math.min(a.x1, b.x1);
                     a.x2 = Math.max(a.x2, b.x2);
@@ -312,29 +320,12 @@ public class VisionAnalyzer {
             if (fill < 0.55) continue;
 
             int center = (x1 + x2) / 2;
-            boolean[] wickRows = new boolean[y2-y1+1];
 
-            for (int i = 0; i < tail; i++) {
-                int pos = queue[i];
-                int x = pos % w;
-                int y = pos / w;
+            int upperLength = measureWick(
+                pixels, w, h, center, bodyTop - 1, -1, red);
 
-                if (Math.abs(x - center) <= 1) {
-                    wickRows[y-y1] = true;
-                }
-            }
-
-            int upperLength = 0;
-            for (int y = bodyTop - y1 - 1;
-                 y >= 0 && wickRows[y]; y--) {
-                upperLength++;
-            }
-
-            int lowerLength = 0;
-            for (int y = bodyBottom - y1 + 1;
-                 y < wickRows.length && wickRows[y]; y++) {
-                lowerLength++;
-            }
+            int lowerLength = measureWick(
+                pixels, w, h, center, bodyBottom + 1, 1, red);
 
             boolean upper = upperLength >= 2;
             boolean lower = lowerLength >= 2;
@@ -358,6 +349,38 @@ public class VisionAnalyzer {
         }
 
         return count;
+    }
+
+    // Measure same-color wick pixels near the candle center.
+    // Allows one missing row but stops after two consecutive empty rows.
+    private static int measureWick(
+            int[] pixels, int w, int h,
+            int center, int startY, int direction, boolean red) {
+
+        int length = 0;
+        int emptyRows = 0;
+
+        for (int y = startY; y >= 0 && y < h; y += direction) {
+            boolean found = false;
+
+            for (int x = Math.max(0, center - 1);
+                 x <= Math.min(w - 1, center + 1); x++) {
+                if (matches(pixels[y * w + x], red)) {
+                    found = true;
+                    break;
+                }
+            }
+
+            if (found) {
+                length++;
+                emptyRows = 0;
+            } else {
+                emptyRows++;
+                if (emptyRows >= 2) break;
+            }
+        }
+
+        return length;
     }
 
     private static Candle inspect(
