@@ -23,10 +23,10 @@ public class VisionAnalyzer {
             return "WAIT\nIMAGE RESOLUTION TOO LOW";
         }
 
-        int left = (int)(width * 0.04);
-        int right = (int)(width * 0.96);
-        int top = (int)(height * 0.16);
-        int bottom = (int)(height * 0.70);
+        int left = (int)(width * 0.00);
+        int right = (int)(width * 0.86);
+        int top = (int)(height * 0.17);
+        int bottom = (int)(height * 0.69);
 
         int w = right - left;
         int h = bottom - top;
