@@ -5,6 +5,11 @@ import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.content.Intent;
+import android.provider.MediaStore;
+import android.os.Build;
+import android.net.Uri;
+import android.database.Cursor;
+import android.content.ContentValues;
 import android.graphics.Bitmap;
 import android.graphics.PixelFormat;
 import android.hardware.display.DisplayManager;
@@ -28,6 +33,8 @@ import java.io.FileOutputStream;
 import java.nio.ByteBuffer;
 
 public class ScreenCaptureService extends Service {
+
+    private long lastGalleryExportTime = 0;
 
     private static final CandleTracker candleTracker = new CandleTracker();
 
@@ -216,6 +223,11 @@ public class ScreenCaptureService extends Service {
                     );
                 }
 
+                if (now - lastGalleryExportTime >= 30_000L) {
+                    saveGalleryCopy(finalBitmap);
+                    lastGalleryExportTime = now;
+                }
+
                 lastSavedTime = now;
                 candleTracker.addCapture(System.currentTimeMillis());
 
@@ -247,6 +259,58 @@ public class ScreenCaptureService extends Service {
         );
 
         Log.i("DARK_SIGMA", "Screenshot capture started");
+    }
+
+
+    private void saveGalleryCopy(Bitmap bitmap) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return;
+
+        try {
+            String name = "DARK_SIGMA_latest.png";
+            String path = "Pictures/DARK_SIGMA/";
+            Uri collection = MediaStore.Images.Media.EXTERNAL_CONTENT_URI;
+            Uri target = null;
+
+            String[] projection = {MediaStore.Images.Media._ID};
+            String selection = MediaStore.Images.Media.DISPLAY_NAME
+                    + "=? AND " + MediaStore.Images.Media.RELATIVE_PATH + "=?";
+            String[] args = {name, path};
+
+            try (Cursor cursor = getContentResolver().query(
+                    collection, projection, selection, args, null)) {
+                if (cursor != null && cursor.moveToFirst()) {
+                    long id = cursor.getLong(0);
+                    target = Uri.withAppendedPath(collection, Long.toString(id));
+                }
+            }
+
+            if (target == null) {
+                ContentValues values = new ContentValues();
+                values.put(MediaStore.Images.Media.DISPLAY_NAME, name);
+                values.put(MediaStore.Images.Media.MIME_TYPE, "image/png");
+                values.put(MediaStore.Images.Media.RELATIVE_PATH, path);
+                values.put(MediaStore.Images.Media.IS_PENDING, 1);
+                target = getContentResolver().insert(collection, values);
+            }
+
+            if (target == null) throw new Exception("Gallery insert failed");
+
+            try (java.io.OutputStream stream =
+                    getContentResolver().openOutputStream(target, "rwt")) {
+                if (stream == null) throw new Exception("Gallery stream unavailable");
+                bitmap.compress(Bitmap.CompressFormat.PNG, 100, stream);
+                stream.flush();
+            }
+
+            ContentValues ready = new ContentValues();
+            ready.put(MediaStore.Images.Media.IS_PENDING, 0);
+            getContentResolver().update(target, ready, null, null);
+
+            Log.i("DARK_SIGMA", "Gallery screenshot updated: " + target);
+
+        } catch (Exception e) {
+            Log.e("DARK_SIGMA", "Gallery export failed", e);
+        }
     }
 
     private void createNotificationChannel() {
