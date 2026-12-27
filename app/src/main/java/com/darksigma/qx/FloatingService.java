@@ -50,6 +50,7 @@ public class FloatingService extends Service {
                 (connected ? "SCREEN CAPTURE: CONNECTED" : "SCREEN CAPTURE: NOT CONNECTED")
                 + "\nTimeframe: " + selectedTimeframeMinutes + "M"
                 + "\nTap SIGNAL to analyze"
+                + "\n\n" + ScreenCaptureService.getCandleTrackingStatus()
             );
         }
     }
@@ -186,6 +187,7 @@ public class FloatingService extends Service {
 
             button.setOnClickListener(v -> {
                 selectedTimeframeMinutes = minutes;
+                ScreenCaptureService.setTimeframeMinutes(minutes);
 
                 for (int j = 0; j < timeframeButtons.length; j++) {
                     timeframeButtons[j].setTextColor(

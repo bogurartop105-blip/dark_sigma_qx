@@ -2,72 +2,55 @@ package com.darksigma.qx;
 
 public class CandleTracker {
 
-    private static final long CANDLE_DURATION = 60_000L;
-
-    private long candleStartTime = -1;
+    private int timeframeMinutes = 1;
+    private long windowStart = -1;
     private long lastCaptureTime = -1;
-    private long completedCandleStartTime = -1;
+    private int currentSamples = 0;
+    private int completedWindows = 0;
+    private int lastCompletedSamples = 0;
 
-    private int captureCount = 0;
-    private int completedCaptureCount = 0;
+    public synchronized void setTimeframeMinutes(int minutes) {
+        if (minutes != 1 && minutes != 2 && minutes != 5) return;
+
+        if (timeframeMinutes != minutes) {
+            timeframeMinutes = minutes;
+            reset();
+        }
+    }
 
     public synchronized void addCapture(long timestamp) {
+        if (timestamp <= 0 || timestamp <= lastCaptureTime) return;
 
-        if (timestamp <= 0) return;
+        long duration = timeframeMinutes * 60_000L;
+        long newWindow = (timestamp / duration) * duration;
 
-        if (lastCaptureTime >= 0 && timestamp <= lastCaptureTime) {
-            return;
-        }
-
-        long windowStart =
-            (timestamp / CANDLE_DURATION) * CANDLE_DURATION;
-
-        if (candleStartTime < 0) {
-            candleStartTime = windowStart;
-        } else if (windowStart > candleStartTime) {
-            completedCandleStartTime = candleStartTime;
-            completedCaptureCount = captureCount;
-
-            candleStartTime = windowStart;
-            captureCount = 0;
-        } else if (windowStart < candleStartTime) {
+        if (windowStart < 0) {
+            windowStart = newWindow;
+        } else if (newWindow > windowStart) {
+            lastCompletedSamples = currentSamples;
+            completedWindows++;
+            currentSamples = 0;
+            windowStart = newWindow;
+        } else if (newWindow < windowStart) {
             return;
         }
 
         lastCaptureTime = timestamp;
-        captureCount++;
+        currentSamples++;
     }
 
-    public synchronized boolean isCandleWindowComplete(long timestamp) {
-        return candleStartTime >= 0
-            && timestamp >= candleStartTime + CANDLE_DURATION;
-    }
-
-    public synchronized int getCaptureCount() {
-        return captureCount;
-    }
-
-    public synchronized int getCompletedCaptureCount() {
-        return completedCaptureCount;
-    }
-
-    public synchronized long getCandleStartTime() {
-        return candleStartTime;
-    }
-
-    public synchronized long getCompletedCandleStartTime() {
-        return completedCandleStartTime;
-    }
-
-    public synchronized long getLastCaptureTime() {
-        return lastCaptureTime;
+    public synchronized String getStatus() {
+        return "Sample timeframe: " + timeframeMinutes + "M"
+            + "\nCurrent window samples: " + currentSamples
+            + "\nCompleted sample windows: " + completedWindows
+            + "\nLast completed window samples: " + lastCompletedSamples;
     }
 
     public synchronized void reset() {
-        candleStartTime = -1;
+        windowStart = -1;
         lastCaptureTime = -1;
-        completedCandleStartTime = -1;
-        captureCount = 0;
-        completedCaptureCount = 0;
+        currentSamples = 0;
+        completedWindows = 0;
+        lastCompletedSamples = 0;
     }
 }

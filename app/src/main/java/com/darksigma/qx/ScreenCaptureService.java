@@ -29,6 +29,17 @@ import java.nio.ByteBuffer;
 
 public class ScreenCaptureService extends Service {
 
+    private static final CandleTracker candleTracker = new CandleTracker();
+
+    public static void setTimeframeMinutes(int minutes) {
+        candleTracker.setTimeframeMinutes(minutes);
+    }
+
+    public static String getCandleTrackingStatus() {
+        return candleTracker.getStatus();
+    }
+
+
     public static final String EXTRA_RESULT_CODE = "resultCode";
     public static final String EXTRA_RESULT_DATA = "resultData";
     public static final String ACTION_FREEZE = "com.darksigma.qx.FREEZE";
@@ -206,6 +217,8 @@ public class ScreenCaptureService extends Service {
                 }
 
                 lastSavedTime = now;
+                candleTracker.addCapture(System.currentTimeMillis());
+
 
                 Log.i(
                     "DARK_SIGMA",
