@@ -235,7 +235,7 @@ public class ScreenCaptureService extends Service {
                     );
                 }
 
-                if (now - lastGalleryExportTime >= 30_000L) {
+                if (now - lastGalleryExportTime >= 5_000L) {
                     saveGalleryCopy(finalBitmap);
                     lastGalleryExportTime = now;
                 }
@@ -319,7 +319,7 @@ public class ScreenCaptureService extends Service {
             try (java.io.OutputStream stream =
                     getContentResolver().openOutputStream(target, "rwt")) {
                 if (stream == null) throw new Exception("Gallery stream unavailable");
-                bitmap.compress(Bitmap.CompressFormat.PNG, 100, stream);
+                if (!bitmap.compress(Bitmap.CompressFormat.PNG, 100, stream)) throw new Exception("PNG compression failed");
                 stream.flush();
             }
 
