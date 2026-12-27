@@ -255,7 +255,7 @@ public class VisionAnalyzer {
                 }
             }
 
-            if (bestLength < 3) continue;
+            if (bestLength < 5) continue;
 
             int bodyPixels = 0;
 
@@ -266,7 +266,7 @@ public class VisionAnalyzer {
             double fill = bodyPixels /
                 (double)(width * bestLength);
 
-            if (fill < 0.45) continue;
+            if (fill < 0.55) continue;
 
             int center = (x1 + x2) / 2;
             boolean[] wickRows = new boolean[y2-y1+1];
