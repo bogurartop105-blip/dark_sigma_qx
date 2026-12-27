@@ -49,15 +49,17 @@ public class VisionAnalyzer {
         }
 
         StringBuilder positions = new StringBuilder();
-        int shown = 0;
+        int redShown = 0;
+        int greenShown = 0;
+
         for (Candle c : candles) {
-            if (shown++ >= 8) break;
-            positions.append("\n")
-                .append(c.red ? "RED" : "GREEN")
-                .append(" X:").append(left + (c.x1 + c.x2) / 2)
-                .append(" TOP:").append(top + c.top)
-                .append(" BOTTOM:").append(top + c.bottom)
-                .append(" WIDTH:").append(c.x2 - c.x1 + 1);
+            if (c.red && redShown < 4) {
+                appendPosition(positions, c, "RED", left, top);
+                redShown++;
+            } else if (!c.red && greenShown < 4) {
+                appendPosition(positions, c, "GREEN", left, top);
+                greenShown++;
+            }
         }
 
         return "WAIT - ANALYSIS ONLY\n"
@@ -73,6 +75,17 @@ public class VisionAnalyzer {
                 + "CANDLE POSITIONS:" + positions + "\n"
                 + "Signal: WAIT\n"
                 + "Reason: OHLC HISTORY NOT VERIFIED";
+    }
+
+    private static void appendPosition(
+            StringBuilder positions, Candle c,
+            String color, int left, int top) {
+        positions.append("\n")
+            .append(color)
+            .append(" X:").append(left + (c.x1 + c.x2) / 2)
+            .append(" TOP:").append(top + c.top)
+            .append(" BOTTOM:").append(top + c.bottom)
+            .append(" WIDTH:").append(c.x2 - c.x1 + 1);
     }
 
     private static boolean matches(int pixel, boolean red) {
@@ -145,7 +158,10 @@ public class VisionAnalyzer {
 
             int width = x2 - x1 + 1;
 
-            if (width < 2 || width > 18 ||
+            int componentHeight = y2 - y1 + 1;
+
+            if (width < 3 || width > 18 ||
+                componentHeight < 3 || componentHeight > 100 ||
                 tail < 8) continue;
 
             int[] rows = new int[y2 - y1 + 1];
