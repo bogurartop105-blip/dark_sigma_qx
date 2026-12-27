@@ -33,7 +33,7 @@ public class VisionAnalyzer {
 
         detect(pixels, w, h, true, candles);
         detect(pixels, w, h, false, candles);
-        // mergeFragments disabled for detector test
+        mergeFragments(candles);
         removeDuplicates(candles);
         validateCandles(candles, w, h);
 
