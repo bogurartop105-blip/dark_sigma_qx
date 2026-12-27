@@ -48,6 +48,18 @@ public class VisionAnalyzer {
             if (c.upperWick && c.lowerWick) verified++;
         }
 
+        StringBuilder positions = new StringBuilder();
+        int shown = 0;
+        for (Candle c : candles) {
+            if (shown++ >= 8) break;
+            positions.append("\n")
+                .append(c.red ? "RED" : "GREEN")
+                .append(" X:").append(left + (c.x1 + c.x2) / 2)
+                .append(" TOP:").append(top + c.top)
+                .append(" BOTTOM:").append(top + c.bottom)
+                .append(" WIDTH:").append(c.x2 - c.x1 + 1);
+        }
+
         return "WAIT - ANALYSIS ONLY\n"
                 + "Timeframe: " + timeframeMinutes + "M\n"
                 + "Red body candidates: " + redCandidates + "\n"
@@ -58,6 +70,7 @@ public class VisionAnalyzer {
                 + "Both wick candidates: " + verified + "\n"
                 + "Body: CONNECTED CANDIDATES\n"
                 + "Wick: CONNECTED CANDIDATES\n"
+                + "CANDLE POSITIONS:" + positions + "\n"
                 + "Signal: WAIT\n"
                 + "Reason: OHLC HISTORY NOT VERIFIED";
     }
