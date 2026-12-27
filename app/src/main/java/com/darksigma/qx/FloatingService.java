@@ -53,6 +53,7 @@ public class FloatingService extends Service {
                 + "\nTap SIGNAL to analyze"
                 + "\n\n" + ScreenCaptureService.getCandleTrackingStatus()
                 + "\n" + ScreenCaptureService.getCandleHistoryStatus()
+                + "\n" + ScreenCaptureService.getPriceScaleStatus()
             );
         }
     }

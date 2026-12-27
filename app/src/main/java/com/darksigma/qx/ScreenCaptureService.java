@@ -38,6 +38,13 @@ public class ScreenCaptureService extends Service {
 
     private static final CandleTracker candleTracker = new CandleTracker();
 
+    private static volatile String priceScaleStatus = "PRICE SCALE: WAITING";
+
+    public static String getPriceScaleStatus() {
+        return priceScaleStatus;
+    }
+
+
     public static void setTimeframeMinutes(int minutes) {
         candleTracker.setTimeframeMinutes(minutes);
         CandleHistoryTracker.setTimeframeMinutes(minutes);
@@ -240,6 +247,11 @@ public class ScreenCaptureService extends Service {
                 java.util.List<VisionAnalyzer.Candle> detected =
                     VisionAnalyzer.detectCandles(finalBitmap);
                 CandleHistoryTracker.addSnapshot(captureTimestamp, detected);
+
+                PriceScaleReader.read(finalBitmap, result ->
+                    priceScaleStatus = result
+                );
+
 
                 Log.i(
                     "DARK_SIGMA",
