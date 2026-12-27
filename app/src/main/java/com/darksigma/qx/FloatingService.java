@@ -52,6 +52,7 @@ public class FloatingService extends Service {
                 + "\nTimeframe: " + selectedTimeframeMinutes + "M"
                 + "\nTap SIGNAL to analyze"
                 + "\n\n" + ScreenCaptureService.getCandleTrackingStatus()
+                + "\n" + ScreenCaptureService.getCandleHistoryStatus()
             );
         }
     }

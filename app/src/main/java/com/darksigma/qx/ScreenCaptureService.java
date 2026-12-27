@@ -40,6 +40,11 @@ public class ScreenCaptureService extends Service {
 
     public static void setTimeframeMinutes(int minutes) {
         candleTracker.setTimeframeMinutes(minutes);
+        CandleHistoryTracker.setTimeframeMinutes(minutes);
+    }
+
+    public static String getCandleHistoryStatus() {
+        return CandleHistoryTracker.getStatus();
     }
 
     public static String getCandleTrackingStatus() {
@@ -229,8 +234,12 @@ public class ScreenCaptureService extends Service {
                 }
 
                 lastSavedTime = now;
-                candleTracker.addCapture(System.currentTimeMillis());
+                long captureTimestamp = System.currentTimeMillis();
+                candleTracker.addCapture(captureTimestamp);
 
+                java.util.List<VisionAnalyzer.Candle> detected =
+                    VisionAnalyzer.detectCandles(finalBitmap);
+                CandleHistoryTracker.addSnapshot(captureTimestamp, detected);
 
                 Log.i(
                     "DARK_SIGMA",

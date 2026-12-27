@@ -6,46 +6,61 @@ import java.util.List;
 
 public class VisionAnalyzer {
 
-    private static class Candle {
-        int x1, x2, top, bottom;
-        int high, low, open, close;
-        boolean red;
-        boolean upperWick, lowerWick;
-        double bodyFill;
+    public static class Candle {
+        public int x1, x2, top, bottom;
+        public int high, low, open, close;
+        public boolean red;
+        public boolean upperWick, lowerWick;
+        public double bodyFill;
+    }
+
+
+    public static List<Candle> detectCandles(Bitmap bitmap) {
+        List<Candle> candles = new ArrayList<>();
+        if (bitmap == null || bitmap.getWidth() < 200
+                || bitmap.getHeight() < 300) return candles;
+
+        int width = bitmap.getWidth();
+        int height = bitmap.getHeight();
+        int top = (int)(height * 0.17);
+        int w = (int)(width * 0.86);
+        int h = (int)(height * 0.69) - top;
+
+        if (w <= 0 || h <= 0) return candles;
+
+        int[] pixels = new int[w * h];
+        bitmap.getPixels(pixels, 0, w, 0, top, w, h);
+
+        detect(pixels, w, h, true, candles);
+        detect(pixels, w, h, false, candles);
+        mergeFragments(candles);
+        removeDuplicates(candles);
+
+        for (Candle c : candles) {
+            c.top += top;
+            c.bottom += top;
+            c.high += top;
+            c.low += top;
+            c.open += top;
+            c.close += top;
+        }
+
+        candles.sort((a, b) -> Integer.compare(
+            (a.x1 + a.x2) / 2, (b.x1 + b.x2) / 2));
+
+        return candles;
     }
 
     public static String analyze(Bitmap bitmap, int timeframeMinutes) {
         if (bitmap == null) return "WAIT\nIMAGE NOT AVAILABLE";
 
-        int width = bitmap.getWidth();
-        int height = bitmap.getHeight();
-
-        if (width < 200 || height < 300) {
-            return "WAIT\nIMAGE RESOLUTION TOO LOW";
+        if (bitmap.getWidth() < 200 || bitmap.getHeight() < 300) {
+            return "WAIT\\nIMAGE RESOLUTION TOO LOW";
         }
 
-        int left = (int)(width * 0.00);
-        int right = (int)(width * 0.86);
-        int top = (int)(height * 0.17);
-        int bottom = (int)(height * 0.69);
-
-        int w = right - left;
-        int h = bottom - top;
-
-        int[] pixels = new int[w * h];
-        bitmap.getPixels(pixels, 0, w, left, top, w, h);
-
-        List<Candle> candles = new ArrayList<>();
-        detect(pixels, w, h, true, candles);
-        detect(pixels, w, h, false, candles);
-
-        mergeFragments(candles);
-        removeDuplicates(candles);
-
-        // Arrange detected candles from left (older) to right (newer).
-        candles.sort((a, b) -> Integer.compare(
-                (a.x1 + a.x2) / 2,
-                (b.x1 + b.x2) / 2));
+        int left = 0;
+        int top = (int)(bitmap.getHeight() * 0.17);
+        List<Candle> candles = detectCandles(bitmap);
 
         int redCandidates = 0;
         int greenCandidates = 0;
@@ -70,10 +85,10 @@ public class VisionAnalyzer {
 
         for (Candle c : candles) {
             if (c.red && redShown < 4) {
-                appendPosition(positions, c, "RED", left, top);
+                appendPosition(positions, c, "RED", 0, 0);
                 redShown++;
             } else if (!c.red && greenShown < 4) {
-                appendPosition(positions, c, "GREEN", left, top);
+                appendPosition(positions, c, "GREEN", 0, 0);
                 greenShown++;
             }
         }
