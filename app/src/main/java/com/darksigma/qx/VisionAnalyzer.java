@@ -8,6 +8,7 @@ public class VisionAnalyzer {
 
     private static class Candle {
         int x1, x2, top, bottom;
+        int high, low, open, close;
         boolean red;
         boolean upperWick, lowerWick;
         double bodyFill;
@@ -40,6 +41,11 @@ public class VisionAnalyzer {
 
         mergeFragments(candles);
         removeDuplicates(candles);
+
+        // Arrange detected candles from left (older) to right (newer).
+        candles.sort((a, b) -> Integer.compare(
+                (a.x1 + a.x2) / 2,
+                (b.x1 + b.x2) / 2));
 
         int redCandidates = 0;
         int greenCandidates = 0;
@@ -82,7 +88,7 @@ public class VisionAnalyzer {
                 + "Both wick candidates: " + verified + "\n"
                 + "Body: CONNECTED CANDIDATES\n"
                 + "Wick: CONNECTED CANDIDATES\n"
-                + "CANDLE POSITIONS:" + positions + "\n"
+                + "CANDLE PIXEL OHLC (NOT PRICE):" + positions + "\n"
                 + "Signal: WAIT\n"
                 + "Reason: OHLC HISTORY NOT VERIFIED";
     }
@@ -123,6 +129,10 @@ public class VisionAnalyzer {
                     a.x2 = Math.max(a.x2, b.x2);
                     a.top = Math.min(a.top, b.top);
                     a.bottom = Math.max(a.bottom, b.bottom);
+                    a.high = Math.min(a.high, b.high);
+                    a.low = Math.max(a.low, b.low);
+                    a.open = a.red ? a.top : a.bottom;
+                    a.close = a.red ? a.bottom : a.top;
                     a.upperWick |= b.upperWick;
                     a.lowerWick |= b.lowerWick;
                     a.bodyFill = Math.max(a.bodyFill, b.bodyFill);
@@ -171,6 +181,10 @@ public class VisionAnalyzer {
             .append(" X:").append(left + (c.x1 + c.x2) / 2)
             .append(" TOP:").append(top + c.top)
             .append(" BOTTOM:").append(top + c.bottom)
+            .append(" HIGH:").append(top + c.high)
+            .append(" LOW:").append(top + c.low)
+            .append(" OPEN:").append(top + c.open)
+            .append(" CLOSE:").append(top + c.close)
             .append(" WIDTH:").append(c.x2 - c.x1 + 1);
     }
 
@@ -330,6 +344,10 @@ public class VisionAnalyzer {
             c.x2 = x2;
             c.top = bodyTop;
             c.bottom = bodyBottom;
+            c.high = bodyTop - upperLength;
+            c.low = bodyBottom + lowerLength;
+            c.open = red ? bodyTop : bodyBottom;
+            c.close = red ? bodyBottom : bodyTop;
             c.red = red;
             c.upperWick = upper;
             c.lowerWick = lower;
