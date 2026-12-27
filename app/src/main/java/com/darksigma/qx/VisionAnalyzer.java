@@ -35,6 +35,7 @@ public class VisionAnalyzer {
         detect(pixels, w, h, false, candles);
         mergeFragments(candles);
         removeDuplicates(candles);
+        validateCandles(candles, w, h);
 
         for (Candle c : candles) {
             c.top += top;
@@ -51,16 +52,70 @@ public class VisionAnalyzer {
         return candles;
     }
 
+    private static boolean hasValidCandleSequence(
+            List<Candle> candles, int overlaps, double averageGap) {
+
+        if (candles.size() < 5) return false;
+        if (overlaps > 0) return false;
+        if (averageGap < 0 || averageGap > 30) return false;
+
+        int validTransitions = 0;
+        for (int i = 1; i < candles.size(); i++) {
+            Candle previous = candles.get(i - 1);
+            Candle current = candles.get(i);
+
+            int distance = current.x1 - previous.x2 - 1;
+            if (distance >= 0 && distance <= 30) {
+                validTransitions++;
+            }
+        }
+
+        return validTransitions >= 4;
+    }
+
+    private static double averageCandleGap(List<Candle> candles) {
+        if (candles.size() < 2) return -1;
+
+        int totalGap = 0;
+        int count = 0;
+
+        for (int i = 1; i < candles.size(); i++) {
+            Candle previous = candles.get(i - 1);
+            Candle current = candles.get(i);
+            int gap = current.x1 - previous.x2 - 1;
+
+            if (gap >= 0) {
+                totalGap += gap;
+                count++;
+            }
+        }
+
+        return count == 0 ? -1 : totalGap / (double) count;
+    }
+
+    private static int countSequenceOverlaps(List<Candle> candles) {
+        int overlaps = 0;
+        for (int i = 1; i < candles.size(); i++) {
+            if (candles.get(i).x1 <= candles.get(i - 1).x2) {
+                overlaps++;
+            }
+        }
+        return overlaps;
+    }
+
     public static String analyze(Bitmap bitmap, int timeframeMinutes) {
         if (bitmap == null) return "WAIT\nIMAGE NOT AVAILABLE";
 
         if (bitmap.getWidth() < 200 || bitmap.getHeight() < 300) {
-            return "WAIT\\nIMAGE RESOLUTION TOO LOW";
+            return "WAIT\nIMAGE RESOLUTION TOO LOW";
         }
 
         int left = 0;
         int top = (int)(bitmap.getHeight() * 0.17);
         List<Candle> candles = detectCandles(bitmap);
+        int sequenceOverlaps = countSequenceOverlaps(candles);
+        double averageGap = averageCandleGap(candles);
+        boolean sequenceValid = hasValidCandleSequence(candles, sequenceOverlaps, averageGap);
 
         int redCandidates = 0;
         int greenCandidates = 0;
@@ -93,11 +148,18 @@ public class VisionAnalyzer {
             }
         }
 
+        String waitReason = !sequenceValid
+                ? "CANDLE SEQUENCE NOT RELIABLE"
+                : "OHLC HISTORY NOT VERIFIED";
+
         return "WAIT - ANALYSIS ONLY\n"
                 + "Timeframe: " + timeframeMinutes + "M\n"
                 + "Red body candidates: " + redCandidates + "\n"
                 + "Green body candidates: " + greenCandidates + "\n"
                 + "Detected bodies: " + candles.size() + "\n"
+                + "Sequence overlaps: " + sequenceOverlaps + "\n"
+                + "Sequence valid: " + sequenceValid + "\n"
+                + "Average candle gap: " + String.format(java.util.Locale.US, "%.1f", averageGap) + "\n"
                 + "Upper wick candidates: " + upper + "\n"
                 + "Lower wick candidates: " + lower + "\n"
                 + "Both wick candidates: " + verified + "\n"
@@ -105,7 +167,7 @@ public class VisionAnalyzer {
                 + "Wick: CONNECTED CANDIDATES\n"
                 + "CANDLE PIXEL OHLC (NOT PRICE):" + positions + "\n"
                 + "Signal: WAIT\n"
-                + "Reason: OHLC HISTORY NOT VERIFIED";
+                + "Reason: " + waitReason;
     }
 
     private static void mergeFragments(List<Candle> candles) {
@@ -166,6 +228,24 @@ public class VisionAnalyzer {
                 }
             }
         } while (changed);
+    }
+
+    private static void validateCandles(
+            List<Candle> candles, int width, int height) {
+
+        candles.removeIf(c -> {
+            int bodyWidth = c.x2 - c.x1 + 1;
+            int bodyHeight = c.bottom - c.top + 1;
+
+            return c.x1 < 0 || c.x2 >= width
+                || c.top < 0 || c.bottom >= height
+                || bodyWidth < 4 || bodyWidth > 16
+                || bodyHeight < 5 || bodyHeight > 80
+                || Double.isNaN(c.bodyFill)
+                || c.bodyFill < 0.55
+                || c.high > c.top
+                || c.low < c.bottom;
+        });
     }
 
     private static void removeDuplicates(List<Candle> candles) {
