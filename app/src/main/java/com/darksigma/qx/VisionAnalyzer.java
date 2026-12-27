@@ -160,9 +160,9 @@ public class VisionAnalyzer {
 
             int componentHeight = y2 - y1 + 1;
 
-            if (width < 3 || width > 18 ||
-                componentHeight < 3 || componentHeight > 100 ||
-                tail < 8) continue;
+            if (width < 4 || width > 16 ||
+                componentHeight < 4 || componentHeight > 80 ||
+                tail < 12) continue;
 
             int[] rows = new int[y2 - y1 + 1];
 
@@ -224,11 +224,20 @@ public class VisionAnalyzer {
                 }
             }
 
-            boolean upper = bodyTop > y1 &&
-                wickRows[bodyTop-y1-1];
+            int upperLength = 0;
+            for (int y = bodyTop - y1 - 1;
+                 y >= 0 && wickRows[y]; y--) {
+                upperLength++;
+            }
 
-            boolean lower = bodyBottom < y2 &&
-                wickRows[bodyBottom-y1+1];
+            int lowerLength = 0;
+            for (int y = bodyBottom - y1 + 1;
+                 y < wickRows.length && wickRows[y]; y++) {
+                lowerLength++;
+            }
+
+            boolean upper = upperLength >= 2;
+            boolean lower = lowerLength >= 2;
 
             Candle c = new Candle();
             c.x1 = x1;
