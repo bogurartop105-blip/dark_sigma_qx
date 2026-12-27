@@ -35,8 +35,17 @@ public class VisionAnalyzer {
         bitmap.getPixels(pixels, 0, w, left, top, w, h);
 
         List<Candle> candles = new ArrayList<>();
-        int redCandidates = detect(pixels, w, h, true, candles);
-        int greenCandidates = detect(pixels, w, h, false, candles);
+        detect(pixels, w, h, true, candles);
+        detect(pixels, w, h, false, candles);
+
+        mergeFragments(candles);
+
+        int redCandidates = 0;
+        int greenCandidates = 0;
+        for (Candle c : candles) {
+            if (c.red) redCandidates++;
+            else greenCandidates++;
+        }
 
         int upper = 0;
         int lower = 0;
@@ -75,6 +84,54 @@ public class VisionAnalyzer {
                 + "CANDLE POSITIONS:" + positions + "\n"
                 + "Signal: WAIT\n"
                 + "Reason: OHLC HISTORY NOT VERIFIED";
+    }
+
+    private static void mergeFragments(List<Candle> candles) {
+        boolean changed;
+
+        do {
+            changed = false;
+
+            for (int i = 0; i < candles.size() && !changed; i++) {
+                Candle a = candles.get(i);
+
+                for (int j = i + 1; j < candles.size(); j++) {
+                    Candle b = candles.get(j);
+
+                    if (a.red != b.red) continue;
+
+                    int overlap = Math.min(a.x2, b.x2)
+                            - Math.max(a.x1, b.x1) + 1;
+
+                    int minWidth = Math.min(
+                            a.x2 - a.x1 + 1,
+                            b.x2 - b.x1 + 1);
+
+                    int gap = 0;
+                    if (a.bottom < b.top) {
+                        gap = b.top - a.bottom - 1;
+                    } else if (b.bottom < a.top) {
+                        gap = a.top - b.bottom - 1;
+                    }
+
+                    if (overlap <= 0 ||
+                        overlap < Math.ceil(minWidth * 0.70) ||
+                        gap > 2) continue;
+
+                    a.x1 = Math.min(a.x1, b.x1);
+                    a.x2 = Math.max(a.x2, b.x2);
+                    a.top = Math.min(a.top, b.top);
+                    a.bottom = Math.max(a.bottom, b.bottom);
+                    a.upperWick |= b.upperWick;
+                    a.lowerWick |= b.lowerWick;
+                    a.bodyFill = Math.max(a.bodyFill, b.bodyFill);
+
+                    candles.remove(j);
+                    changed = true;
+                    break;
+                }
+            }
+        } while (changed);
     }
 
     private static void appendPosition(
