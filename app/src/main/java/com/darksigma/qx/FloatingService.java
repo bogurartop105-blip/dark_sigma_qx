@@ -13,6 +13,7 @@ import android.view.Gravity;
 import android.view.WindowManager;
 import android.view.View;
 import android.view.MotionEvent;
+import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.LinearLayout;
 import android.widget.Toast;
@@ -216,7 +217,14 @@ public class FloatingService extends Service {
         signalResult.setTextSize(14);
         signalResult.setGravity(Gravity.CENTER);
         signalResult.setPadding(12, 10, 12, 18);
-        panel.addView(signalResult);
+        ScrollView resultScroll = new ScrollView(this);
+        resultScroll.setFillViewport(true);
+        resultScroll.setVerticalScrollBarEnabled(true);
+        resultScroll.addView(signalResult);
+        panel.addView(resultScroll,
+            new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
+            ));
 
         signal.setOnClickListener(v -> {
             signal.setEnabled(false);
@@ -301,7 +309,7 @@ public class FloatingService extends Service {
 
         WindowManager.LayoutParams pp = new WindowManager.LayoutParams(
             300,
-            WindowManager.LayoutParams.WRAP_CONTENT,
+            (int) (getResources().getDisplayMetrics().heightPixels * 0.75f),
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
             PixelFormat.TRANSLUCENT
