@@ -189,6 +189,15 @@ public class FloatingService extends Service {
         panel.addView(close);
         close.setOnClickListener(v -> togglePanel());
 
+        TextView exit = new TextView(this);
+        exit.setText("EXIT");
+        exit.setTextColor(Color.RED);
+        exit.setTextSize(14);
+        exit.setGravity(Gravity.CENTER);
+        exit.setPadding(8, 10, 8, 8);
+        panel.addView(exit);
+        exit.setOnClickListener(v -> stopSelf());
+
         signal.setOnClickListener(v -> {
             signal.setEnabled(false);
             signalResult.setText("WAIT");
