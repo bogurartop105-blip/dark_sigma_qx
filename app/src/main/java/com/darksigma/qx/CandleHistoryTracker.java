@@ -6,62 +6,100 @@ import java.util.List;
 
 public final class CandleHistoryTracker {
 
-    private static final int MAX_SNAPSHOTS = 120;
+    private static final int MAX_CANDLES = 100;
     private static final ArrayDeque<Snapshot> history = new ArrayDeque<>();
 
     private static int timeframeMinutes = 1;
+    private static long currentBucket = -1;
+    private static int sampleCount = 0;
+
+    private static int open = 0;
+    private static int high = Integer.MAX_VALUE;
+    private static int low = Integer.MIN_VALUE;
+    private static int close = 0;
+    private static boolean red;
 
     private CandleHistoryTracker() {}
 
     public static final class Snapshot {
         public final long timestamp;
         public final int timeframe;
-        public final int candidateCount;
-        public final List<VisionAnalyzer.Candle> candles;
+        public final int open, high, low, close;
+        public final int samples;
+        public final boolean red;
 
-        Snapshot(long timestamp, int timeframe,
-                 List<VisionAnalyzer.Candle> candles) {
+        Snapshot(long timestamp, int timeframe, int open,
+                 int high, int low, int close,
+                 int samples, boolean red) {
             this.timestamp = timestamp;
             this.timeframe = timeframe;
-            this.candles = new ArrayList<>(candles);
-            this.candidateCount = candles.size();
+            this.open = open;
+            this.high = high;
+            this.low = low;
+            this.close = close;
+            this.samples = samples;
+            this.red = red;
         }
     }
 
     public static synchronized void setTimeframeMinutes(int minutes) {
-        if (minutes < 1) return;
+        if (minutes < 1 || timeframeMinutes == minutes) return;
 
-        if (timeframeMinutes != minutes) {
-            timeframeMinutes = minutes;
-            history.clear();
-        }
+        timeframeMinutes = minutes;
+        history.clear();
+        resetCurrent();
+    }
+
+    private static void resetCurrent() {
+        currentBucket = -1;
+        sampleCount = 0;
+        open = 0;
+        high = Integer.MAX_VALUE;
+        low = Integer.MIN_VALUE;
+        close = 0;
     }
 
     public static synchronized void addSnapshot(
             long timestamp, List<VisionAnalyzer.Candle> candles) {
 
-        if (candles == null) return;
+        if (candles == null || candles.isEmpty()) return;
 
-        history.addLast(new Snapshot(
-                timestamp, timeframeMinutes, candles));
+        VisionAnalyzer.Candle latest = candles.get(candles.size() - 1);
+        long duration = timeframeMinutes * 60_000L;
+        long bucket = timestamp / duration;
 
-        while (history.size() > MAX_SNAPSHOTS) {
-            history.removeFirst();
+        if (currentBucket != bucket) {
+            if (currentBucket >= 0 && sampleCount > 0) {
+                history.addLast(new Snapshot(
+                    currentBucket * duration, timeframeMinutes,
+                    open, high, low, close, sampleCount, red
+                ));
+
+                while (history.size() > MAX_CANDLES) {
+                    history.removeFirst();
+                }
+            }
+
+            currentBucket = bucket;
+            sampleCount = 0;
+            open = latest.open;
+            high = Integer.MAX_VALUE;
+            low = Integer.MIN_VALUE;
         }
+
+        high = Math.min(high, latest.high);
+        low = Math.max(low, latest.low);
+        close = latest.close;
+        red = latest.red;
+        sampleCount++;
     }
 
     public static synchronized String getStatus() {
-        if (history.isEmpty()) {
-            return "Visual history: WAITING FOR FIRST SNAPSHOT";
-        }
-
-        Snapshot latest = history.peekLast();
-
-        return "Visual snapshots: " + history.size()
-                + "/" + MAX_SNAPSHOTS
-                + " | Latest candidates: " + latest.candidateCount
-                + " | Timeframe: " + latest.timeframe + "M"
-                + " | Status: PIXEL OBSERVATIONS - OHLC UNVERIFIED";
+        return "Completed pixel candles: " + history.size()
+            + "/" + MAX_CANDLES
+            + " | Current minute samples: " + sampleCount
+            + " | Timeframe: " + timeframeMinutes + "M"
+            + " | PIXEL OHLC - NOT MARKET PRICE";
     }
 
     public static synchronized List<Snapshot> getHistory() {
