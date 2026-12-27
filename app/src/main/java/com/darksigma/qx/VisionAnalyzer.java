@@ -39,6 +39,7 @@ public class VisionAnalyzer {
         detect(pixels, w, h, false, candles);
 
         mergeFragments(candles);
+        removeDuplicates(candles);
 
         int redCandidates = 0;
         int greenCandidates = 0;
@@ -132,6 +133,34 @@ public class VisionAnalyzer {
                 }
             }
         } while (changed);
+    }
+
+    private static void removeDuplicates(List<Candle> candles) {
+        for (int i = 0; i < candles.size(); i++) {
+            Candle a = candles.get(i);
+
+            for (int j = candles.size() - 1; j > i; j--) {
+                Candle b = candles.get(j);
+
+                if (a.red != b.red) continue;
+
+                int overlap = Math.min(a.x2, b.x2)
+                        - Math.max(a.x1, b.x1) + 1;
+
+                int minWidth = Math.min(
+                        a.x2 - a.x1 + 1,
+                        b.x2 - b.x1 + 1);
+
+                int verticalDifference = Math.abs(a.top - b.top)
+                        + Math.abs(a.bottom - b.bottom);
+
+                if (overlap > 0 &&
+                    overlap >= Math.ceil(minWidth * 0.80) &&
+                    verticalDifference <= 4) {
+                    candles.remove(j);
+                }
+            }
+        }
     }
 
     private static void appendPosition(
