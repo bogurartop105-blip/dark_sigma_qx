@@ -131,106 +131,68 @@ public class FloatingService extends Service {
 
     private void togglePanel() {
         if (panelOpen) {
-            statusHandler.removeCallbacks(statusUpdater);
-            if (panel != null) wm.removeView(panel);
-            panel = null;
-            status = null;
+            if (panel != null) {
+                wm.removeView(panel);
+                panel = null;
+            }
             panelOpen = false;
             return;
         }
 
         panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setPadding(24, 20, 24, 20);
-        panel.setBackgroundColor(Color.rgb(12, 16, 24));
+        panel.setPadding(18, 16, 18, 12);
 
-        TextView title = new TextView(this);
-        title.setText("DARK SIGMA QX");
-        title.setTextColor(Color.GREEN);
-        title.setTextSize(20);
-        title.setTypeface(null, Typeface.BOLD);
-        panel.addView(title);
+        GradientDrawable background = new GradientDrawable();
+        background.setColor(Color.rgb(18, 18, 18));
+        background.setCornerRadius(22);
+        background.setStroke(2, Color.GREEN);
+        panel.setBackground(background);
 
-        status = new TextView(this);
-        status.setText("SYSTEM READY\nChart Vision: Not connected");
-        status.setTextColor(Color.WHITE);
-        status.setTextSize(14);
-        status.setPadding(0, 16, 0, 16);
-        panel.addView(status);
-        updateCaptureStatus();
-        statusHandler.removeCallbacks(statusUpdater);
-        statusHandler.post(statusUpdater);
-
-        LinearLayout timeframeRow = new LinearLayout(this);
-        timeframeRow.setOrientation(LinearLayout.HORIZONTAL);
-
-        TextView tf1 = new TextView(this);
-        TextView tf2 = new TextView(this);
-        TextView tf5 = new TextView(this);
-
-        TextView[] timeframeButtons = {tf1, tf2, tf5};
-        int[] timeframeValues = {1, 2, 5};
-
-        for (int i = 0; i < timeframeButtons.length; i++) {
-            final int minutes = timeframeValues[i];
-            TextView button = timeframeButtons[i];
-
-            button.setText(minutes + "M");
-            button.setTextSize(17);
-            button.setGravity(Gravity.CENTER);
-            button.setPadding(12, 14, 12, 14);
-            button.setTextColor(minutes == selectedTimeframeMinutes
-                ? Color.GREEN : Color.WHITE);
-
-            LinearLayout.LayoutParams params =
-                new LinearLayout.LayoutParams(
-                    0, LinearLayout.LayoutParams.WRAP_CONTENT, 1
-                );
-            timeframeRow.addView(button, params);
-
-            button.setOnClickListener(v -> {
-                selectedTimeframeMinutes = minutes;
-                ScreenCaptureService.setTimeframeMinutes(minutes);
-
-                for (int j = 0; j < timeframeButtons.length; j++) {
-                    timeframeButtons[j].setTextColor(
-                        timeframeValues[j] == selectedTimeframeMinutes
-                            ? Color.GREEN : Color.WHITE
-                    );
-                }
-
-                updateCaptureStatus();
-            });
-        }
-
-        panel.addView(timeframeRow);
+        TextView signalResult = new TextView(this);
+        signalResult.setText("WAIT");
+        signalResult.setTextColor(Color.YELLOW);
+        signalResult.setTextSize(30);
+        signalResult.setTypeface(null, Typeface.BOLD);
+        signalResult.setGravity(Gravity.CENTER);
+        signalResult.setPadding(8, 18, 8, 18);
 
         TextView signal = new TextView(this);
         signal.setText("SIGNAL");
-        signal.setTextColor(Color.GREEN);
+        signal.setTextColor(Color.BLACK);
         signal.setTextSize(20);
+        signal.setTypeface(null, Typeface.BOLD);
         signal.setGravity(Gravity.CENTER);
-        signal.setPadding(12, 18, 12, 18);
-        panel.addView(signal);
+        signal.setPadding(12, 14, 12, 14);
 
-        TextView signalResult = new TextView(this);
-        signalResult.setText("WAITING FOR ANALYSIS");
-        signalResult.setTextColor(Color.YELLOW);
-        signalResult.setTextSize(14);
-        signalResult.setGravity(Gravity.CENTER);
-        signalResult.setPadding(12, 10, 12, 18);
-        ScrollView resultScroll = new ScrollView(this);
-        resultScroll.setFillViewport(true);
-        resultScroll.setVerticalScrollBarEnabled(true);
-        resultScroll.addView(signalResult);
-        panel.addView(resultScroll,
-            new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
-            ));
+        GradientDrawable signalBg = new GradientDrawable();
+        signalBg.setColor(Color.GREEN);
+        signalBg.setCornerRadius(14);
+        signal.setBackground(signalBg);
+
+        panel.addView(signal, new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        ));
+
+        panel.addView(signalResult, new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        ));
+
+        TextView close = new TextView(this);
+        close.setText("CLOSE");
+        close.setTextColor(Color.LTGRAY);
+        close.setTextSize(14);
+        close.setGravity(Gravity.CENTER);
+        close.setPadding(8, 10, 8, 6);
+        panel.addView(close);
+        close.setOnClickListener(v -> togglePanel());
 
         signal.setOnClickListener(v -> {
             signal.setEnabled(false);
-            signalResult.setText("CAPTURING CHART...");
+            signalResult.setText("WAIT");
+            signalResult.setTextColor(Color.YELLOW);
 
             panel.setVisibility(View.INVISIBLE);
             if (bubble != null) bubble.setVisibility(View.INVISIBLE);
@@ -248,28 +210,42 @@ public class FloatingService extends Service {
                 public void run() {
                     File imageFile = new File(
                         getFilesDir(), "latest_capture.png");
-
                     File timeFile = new File(
                         getFilesDir(), "latest_capture_time.txt");
 
                     attempts++;
 
                     if (imageFile.exists()
+                            && timeFile.exists()
                             && timeFile.lastModified() >= requestedAt) {
                         try {
                             Bitmap bitmap = BitmapFactory.decodeFile(
                                 imageFile.getAbsolutePath());
 
-                            if (bitmap == null) {
-                                signalResult.setText("WAIT\nIMAGE ERROR");
-                            } else {
-                                String result = VisionAnalyzer.analyze(
+                            String result = bitmap == null
+                                ? ""
+                                : VisionAnalyzer.analyze(
                                     bitmap, selectedTimeframeMinutes);
-                                bitmap.recycle();
-                                signalResult.setText(result);
+
+                            if (bitmap != null) bitmap.recycle();
+
+                            String upper = result == null
+                                ? ""
+                                : result.toUpperCase(java.util.Locale.US);
+
+                            if (upper.contains("SIGNAL: CALL")) {
+                                signalResult.setText("CALL");
+                                signalResult.setTextColor(Color.GREEN);
+                            } else if (upper.contains("SIGNAL: PUT")) {
+                                signalResult.setText("PUT");
+                                signalResult.setTextColor(Color.RED);
+                            } else {
+                                signalResult.setText("WAIT");
+                                signalResult.setTextColor(Color.YELLOW);
                             }
                         } catch (Exception e) {
-                            signalResult.setText("WAIT\nANALYSIS ERROR");
+                            signalResult.setText("WAIT");
+                            signalResult.setTextColor(Color.YELLOW);
                         }
 
                         panel.setVisibility(View.VISIBLE);
@@ -280,7 +256,8 @@ public class FloatingService extends Service {
                     }
 
                     if (attempts >= 8) {
-                        signalResult.setText("WAIT\nCAPTURE TIMEOUT");
+                        signalResult.setText("WAIT");
+                        signalResult.setTextColor(Color.YELLOW);
                         panel.setVisibility(View.VISIBLE);
                         if (bubble != null)
                             bubble.setVisibility(View.VISIBLE);
@@ -293,25 +270,9 @@ public class FloatingService extends Service {
             }, 1500);
         });
 
-        TextView close = new TextView(this);
-        close.setText("CLOSE");
-        close.setTextColor(Color.RED);
-        close.setGravity(Gravity.CENTER);
-        close.setPadding(12, 16, 12, 8);
-        panel.addView(close);
-        close.setOnClickListener(v -> togglePanel());
-
-        TextView exit = new TextView(this);
-        exit.setText("EXIT");
-        exit.setTextColor(Color.RED);
-        exit.setGravity(Gravity.CENTER);
-        exit.setPadding(12, 16, 12, 12);
-        panel.addView(exit);
-        exit.setOnClickListener(v -> stopSelf());
-
         WindowManager.LayoutParams pp = new WindowManager.LayoutParams(
-            300,
-            (int) (getResources().getDisplayMetrics().heightPixels * 0.75f),
+            (int) (getResources().getDisplayMetrics().density * 230),
+            WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
             PixelFormat.TRANSLUCENT
