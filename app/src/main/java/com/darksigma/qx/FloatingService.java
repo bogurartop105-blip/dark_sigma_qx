@@ -157,6 +157,13 @@ public class FloatingService extends Service {
         signalResult.setGravity(Gravity.CENTER);
         signalResult.setPadding(8, 18, 8, 18);
 
+        TextView analysisDetails = new TextView(this);
+        analysisDetails.setText("ANALYSIS DETAILS\nWaiting for SIGNAL...");
+        analysisDetails.setTextColor(Color.WHITE);
+        analysisDetails.setTextSize(11);
+        analysisDetails.setGravity(Gravity.START);
+        analysisDetails.setPadding(10, 8, 10, 12);
+
         TextView signal = new TextView(this);
         signal.setText("SIGNAL");
         signal.setTextColor(Color.BLACK);
@@ -176,6 +183,11 @@ public class FloatingService extends Service {
         ));
 
         panel.addView(signalResult, new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        ));
+
+        panel.addView(analysisDetails, new LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
             LinearLayout.LayoutParams.WRAP_CONTENT
         ));
@@ -202,6 +214,7 @@ public class FloatingService extends Service {
             signal.setEnabled(false);
             signalResult.setText("WAIT");
             signalResult.setTextColor(Color.YELLOW);
+            analysisDetails.setText("ANALYSIS DETAILS\nCapturing chart...");
 
             panel.setVisibility(View.INVISIBLE);
             if (bubble != null) bubble.setVisibility(View.INVISIBLE);
@@ -242,6 +255,13 @@ public class FloatingService extends Service {
                                 ? ""
                                 : result.toUpperCase(java.util.Locale.US);
 
+                            analysisDetails.setText(
+                                "ANALYSIS DETAILS\n"
+                                + (result == null || result.isEmpty()
+                                    ? "No analysis result"
+                                    : result)
+                            );
+
                             if (upper.contains("SIGNAL: CALL")) {
                                 signalResult.setText("CALL");
                                 signalResult.setTextColor(Color.GREEN);
@@ -253,6 +273,8 @@ public class FloatingService extends Service {
                                 signalResult.setTextColor(Color.YELLOW);
                             }
                         } catch (Exception e) {
+                            analysisDetails.setText(
+                                "ANALYSIS DETAILS\nERROR: " + e.getMessage());
                             signalResult.setText("WAIT");
                             signalResult.setTextColor(Color.YELLOW);
                         }
@@ -265,6 +287,8 @@ public class FloatingService extends Service {
                     }
 
                     if (attempts >= 8) {
+                        analysisDetails.setText(
+                            "ANALYSIS DETAILS\nCapture timeout - check screen capture.");
                         signalResult.setText("WAIT");
                         signalResult.setTextColor(Color.YELLOW);
                         panel.setVisibility(View.VISIBLE);
