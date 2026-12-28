@@ -20,6 +20,7 @@ import android.media.projection.MediaProjection;
 import android.media.projection.MediaProjectionManager;
 import android.os.IBinder;
 import android.os.Handler;
+import android.os.HandlerThread;
 import android.os.Looper;
 import android.os.SystemClock;
 import android.util.DisplayMetrics;
@@ -67,6 +68,8 @@ public class ScreenCaptureService extends Service {
 
     private volatile boolean captureEnabled = true;
     private final Handler captureHandler = new Handler(Looper.getMainLooper());
+    private HandlerThread imageThread;
+    private Handler imageHandler;
     private final Runnable enableCapture = () -> captureEnabled = true;
 
     private static final String CHANNEL_ID = "dark_sigma_capture";
@@ -75,6 +78,16 @@ public class ScreenCaptureService extends Service {
     private VirtualDisplay virtualDisplay;
     private ImageReader imageReader;
     private long lastSavedTime = 0;
+    private long lastOcrTime = 0;
+
+    private static final long LIVE_SCAN_INTERVAL_MS = 500L;
+    private long lastLiveScanTime = 0;
+    private static volatile long liveFrameCount = 0;
+
+    public static long getLiveFrameCount() {
+        return liveFrameCount;
+    }
+
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
@@ -170,6 +183,10 @@ public class ScreenCaptureService extends Service {
             width, height, PixelFormat.RGBA_8888, 2
         );
 
+        imageThread = new HandlerThread("DARK_SIGMA_IMAGE_SCAN");
+        imageThread.start();
+        imageHandler = new Handler(imageThread.getLooper());
+
         imageReader.setOnImageAvailableListener(reader -> {
             Image image = null;
             Bitmap paddedBitmap = null;
@@ -183,7 +200,8 @@ public class ScreenCaptureService extends Service {
 
                 long now = SystemClock.elapsedRealtime();
 
-                if (now - lastSavedTime < 2000) return;
+                if (now - lastLiveScanTime < LIVE_SCAN_INTERVAL_MS) return;
+                lastLiveScanTime = now;
 
                 Image.Plane plane = image.getPlanes()[0];
                 ByteBuffer buffer = plane.getBuffer();
@@ -211,6 +229,17 @@ public class ScreenCaptureService extends Service {
                     paddedBitmap, 0, 0, width, height
                 );
 
+
+                liveFrameCount++;
+
+                java.util.List<VisionAnalyzer.Candle> detected =
+                    VisionAnalyzer.detectCandles(finalBitmap);
+
+                CandleHistoryTracker.addSnapshot(
+                    System.currentTimeMillis(), detected
+                );
+
+                if (now - lastSavedTime >= 2000) {
                 File output = new File(
                     getFilesDir(), "latest_capture.png"
                 );
@@ -240,22 +269,26 @@ public class ScreenCaptureService extends Service {
                     lastGalleryExportTime = now;
                 }
 
-                lastSavedTime = now;
+
                 long captureTimestamp = System.currentTimeMillis();
                 candleTracker.addCapture(captureTimestamp);
 
-                java.util.List<VisionAnalyzer.Candle> detected =
-                    VisionAnalyzer.detectCandles(finalBitmap);
-                CandleHistoryTracker.addSnapshot(captureTimestamp, detected);
 
-                PriceScaleReader.read(finalBitmap, result ->
-                    priceScaleStatus = result
-                );
+                }
 
+                if (now - lastSavedTime >= 2000) {
+                    lastSavedTime = now;
+                }
 
+                if (now - lastOcrTime >= 2000) {
+                    lastOcrTime = now;
+                    PriceScaleReader.read(finalBitmap, result ->
+                        priceScaleStatus = result
+                    );
+                }
                 Log.i(
                     "DARK_SIGMA",
-                    "Screenshot saved: " + output.getAbsolutePath()
+                    "Live frame: " + liveFrameCount
                 );
 
             } catch (Exception e) {
@@ -266,7 +299,7 @@ public class ScreenCaptureService extends Service {
                 if (image != null) image.close();
             }
 
-        }, new Handler(Looper.getMainLooper()));
+        }, imageHandler);
 
         virtualDisplay = projection.createVirtualDisplay(
             "DARK_SIGMA_CAPTURE",
@@ -358,8 +391,15 @@ public class ScreenCaptureService extends Service {
         }
 
         if (imageReader != null) {
+            imageReader.setOnImageAvailableListener(null, null);
             imageReader.close();
             imageReader = null;
+        }
+
+        if (imageThread != null) {
+            imageThread.quitSafely();
+            imageThread = null;
+            imageHandler = null;
         }
 
         if (projection != null) {
